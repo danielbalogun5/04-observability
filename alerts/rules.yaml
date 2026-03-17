@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-rules
+  namespace: monitoring
+data:
+  alerts.yaml: |
+    groups:
+      - name: cluster-alerts
+        rules:
+          # Alert if a pod has been down for more than 5 minutes
+          - alert: PodDown
+            expr: kube_pod_status_ready{condition="true"} == 0
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Pod {{ $labels.pod }} is down"
+              description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has been down for 5 minutes."
+
+          # Alert if node CPU usage exceeds 80%
+          - alert: HighCPUUsage
+            expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High CPU usage on {{ $labels.instance }}"
+              description: "CPU usage on {{ $labels.instance }} has exceeded 80% for 5 minutes."
+
+          # Alert if node memory usage exceeds 85%
+          - alert: HighMemoryUsage
+            expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High memory usage on {{ $labels.instance }}"
+              description: "Memory usage on {{ $labels.instance }} has exceeded 85% for 5 minutes."
+
+          # Alert if a deployment has no available replicas
+          - alert: DeploymentUnavailable
+            expr: kube_deployment_status_replicas_available == 0
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Deployment {{ $labels.deployment }} has no available replicas"
+              description: "Deployment {{ $labels.deployment }} in namespace {{ $labels.namespace }} has 0 available replicas."
+
+          # Alert if disk usage exceeds 80%
+          - alert: HighDiskUsage
+            expr: (1 - (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100 > 80
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High disk usage on {{ $labels.instance }}"
+              description: "Disk usage on {{ $labels.instance }} has exceeded 80%."
